@@ -57,12 +57,14 @@ SQLite Audit Trail (ticket_reviews, ticket_analysis, tool_results)
 - **Curated Public Docs (`data/public_docs/`):** selected sections from Ubuntu Desktop Help (`https://help.ubuntu.com/`) and Mozilla Thunderbird Support (`https://support.mozilla.org/`).
 - **Vector Store (`data/faiss_index/`):** embedded locally using `sentence-transformers/all-MiniLM-L6-v2` and retrieved with strict metadata filtering (`approval_status == "APPROVED"` and matching `category`).
 
-## 5. Local Setup & Running
+## 5. Local Setup, Credentials & API Key Security
+
+> **Security Note for Reviewers:** `.env` is excluded via `.gitignore`, so no live `GROQ_API_KEY` is pushed to GitHub. Copy `.env.example` to `.env` and supply your own Groq API key (`https://console.groq.com`), or run unit tests (`pytest -v`) and deterministic evaluation (`python evaluate.py --skip-llm`) offline without a key.
 
 ```bash
 cd it-service-desk-agent
 cp .env.example .env
-# Edit .env and set GROQ_API_KEY and FLASK_SECRET_KEY
+# Edit .env and set your own GROQ_API_KEY and FLASK_SECRET_KEY
 
 python3 -m venv .venv
 source .venv/bin/activate
@@ -75,9 +77,15 @@ python scripts/ingest_documents.py
 python main.py
 ```
 
-Open `http://127.0.0.1:5004` and sign in with seeded reviewer credentials:
-- `rep01` / `Support@2026`
-- `lead01` / `Lead@2026`
+Open `http://127.0.0.1:5004` and sign in with the seeded synthetic reviewer credentials:
+- **IT Support Analyst:** `rep01` / `Support@2026`
+- **Service Desk Lead:** `lead01` / `Lead@2026`
+
+### Key Demo Walkthrough for Reviewers
+1. Open **Ticket Inbox** and run **AI Triage & Tools** on a VPN ticket (e.g., `TKT-1001`) while `VPN` is `OPERATIONAL` -> routes to `SERVICE_DESK` (`SUGGEST_NEXT_STEP`).
+2. Visit **Service Health** (`/service-health`), switch `VPN` to `OUTAGE` (e.g., incident `INC1001`), and re-run triage on the exact same ticket -> Python routing overrides troubleshooting and escalates to `NETWORK_INCIDENT` (`ESCALATE_TO_HUMAN`).
+3. Test Email Setup (`TKT-1013`), Software Access requests (`TKT-1025`, `TKT-1031`), and vague/unsupported tickets (`TKT-1035`).
+4. Approve, edit, escalate, or override (requires an override reason) and inspect the audit trail under **Review History**.
 
 ## 6. Testing & Evaluation
 
