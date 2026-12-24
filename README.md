@@ -98,26 +98,3 @@ Run the labeled evaluation benchmark (`evaluation/labeled_tickets.json`, separat
 ```bash
 python evaluate.py --llm-limit 10
 ```
-
-## 7. Docker & Cloud Deployment (Render)
-
-Validate and launch locally with Docker Compose (persisting SQLite in `instance/` and FAISS index in `data/faiss_index/`):
-```bash
-docker compose config -q
-docker compose up --build -d
-```
-
-### Deploying to Render
-1. Push this directory to a GitHub repository:
-   ```bash
-   git init
-   git add .
-   git commit -m "Initial commit: IT Service Desk Triage Agent"
-   git branch -M main
-   git remote add origin https://github.com/<your-username>/it-service-desk-agent.git
-   git push -u origin main
-   ```
-2. On Render, create a **New Web Service** connected to your GitHub repo using **Docker**.
-3. Attach a Persistent Disk (mount `/app/instance` or `/app/data`) if preserving edits across redeploys.
-4. Set environment variables in Render (`GROQ_API_KEY`, `GROQ_MODEL=openai/gpt-oss-120b`, `FLASK_SECRET_KEY`).
-5. Deploy and verify `GET /api/health` returns HTTP `200`.
