@@ -1,0 +1,293 @@
+{% extends "base.html" %}
+{% block title %}{{ ticket.ticket_id }} | IT Service Desk AI Triage Console{% endblock %}
+{% block page_heading %}Ticket {{ ticket.ticket_id }} — Triage &amp; Review{% endblock %}
+{% block page_subheading %}{{ ticket.subject }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div class="d-flex align-items-center gap-2">
+    <a href="{{ url_for('tickets.list_tickets') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left me-1"></i> Back to Inbox
+    </a>
+    <span class="status-pill pill-info">Status: {{ ticket.status }}</span>
+    <span class="status-pill pill-neutral">Priority: {{ ticket.priority }}</span>
+  </div>
+  <form id="analyzeTicketForm" method="POST" action="{{ url_for('tickets.analyze_ticket', ticket_id=ticket.ticket_id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-primary btn-sm">
+      <i class="bi bi-cpu me-1"></i> {% if analysis %}Re-run AI Triage &amp; Tools{% else %}Run AI Triage &amp; Tools{% endif %}
+    </button>
+  </form>
+</div>
+
+<div class="row g-4">
+  <!-- Left Column: Ticket, Extraction, Tools, Evidence -->
+  <div class="col-lg-7">
+    <!-- Section A: Original Ticket -->
+    <div class="enterprise-card mb-4">
+      <div class="enterprise-card-header">
+        <span>Section A — Original Ticket</span>
+        <span class="small text-muted fw-normal">Created {{ ticket.created_at }}</span>
+      </div>
+      <div class="enterprise-card-body">
+        <div class="row g-2 mb-3 small">
+          <div class="col-sm-6"><strong>Employee:</strong> {{ ticket.employee.employee_name if ticket.employee else ticket.employee_id }}</div>
+          <div class="col-sm-6"><strong>Department:</strong> {{ ticket.employee.department if ticket.employee else '-' }}</div>
+          <div class="col-sm-6"><strong>Email:</strong> {{ ticket.employee.email if ticket.employee else '-' }}</div>
+          <div class="col-sm-6"><strong>Ticket ID:</strong> <span class="mono">{{ ticket.ticket_id }}</span></div>
+        </div>
+        <div class="fw-semibold mb-1">{{ ticket.subject }}</div>
+        <div class="p-3 bg-light border rounded">{{ ticket.description }}</div>
+      </div>
+    </div>
+
+    <!-- Section B: AI-Extracted Information -->
+    <div class="enterprise-card mb-4">
+      <div class="enterprise-card-header">
+        <span>Section B — AI-Extracted Information</span>
+        {% if analysis %}
+          <span class="status-pill pill-info">Confidence: {{ (analysis.classification_confidence * 100) | round(0) | int }}%</span>
+        {% endif %}
+      </div>
+      <div class="enterprise-card-body">
+        {% if analysis %}
+          <div class="row g-3 small">
+            <div class="col-md-6">
+              <div class="text-muted">Category</div>
+              <div class="fw-semibold">{{ ticket.category or 'UNSUPPORTED' }}</div>
+            </div>
+            <div class="col-md-6">
+              <div class="text-muted">Platform / OS</div>
+              <div class="fw-semibold">{{ analysis.platform or 'Not provided' }}</div>
+            </div>
+            <div class="col-md-6">
+              <div class="text-muted">Application / Client</div>
+              <div class="fw-semibold">{{ analysis.application_name or 'Not provided' }}</div>
+            </div>
+            <div class="col-md-6">
+              <div class="text-muted">Error Message</div>
+              <div class="fw-semibold mono">{{ analysis.error_text or 'None reported' }}</div>
+            </div>
+            <div class="col-12">
+              <div class="text-muted">Extracted Symptoms</div>
+              {% if analysis.symptoms_list %}
+                <ul class="mb-0 ps-3">
+                  {% for sym in analysis.symptoms_list %}
+                    <li>{{ sym }}</li>
+                  {% endfor %}
+                </ul>
+              {% else %}
+                <span class="text-muted">None extracted</span>
+              {% endif %}
+            </div>
+            <div class="col-12">
+              <div class="text-muted">Business Impact</div>
+              <div>{{ analysis.business_impact or 'Not specified' }}</div>
+            </div>
+            <div class="col-12">
+              <div class="text-muted">Missing Information</div>
+              {% if analysis.missing_info_list %}
+                <div class="d-flex flex-wrap gap-1 mt-1">
+                  {% for item in analysis.missing_info_list %}
+                    <span class="status-pill pill-awaiting">{{ item }}</span>
+                  {% endfor %}
+                </div>
+              {% else %}
+                <span class="text-success small">No critical fields missing</span>
+              {% endif %}
+            </div>
+          </div>
+        {% else %}
+          <div class="text-muted small">Click <strong>Run AI Triage &amp; Tools</strong> above to extract structured ticket fields.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Section C: Tool Execution Results -->
+    <div class="enterprise-card mb-4">
+      <div class="enterprise-card-header">
+        <span>Section C — Read-Only Tool Execution Results</span>
+        <span class="status-pill pill-neutral">Audit Logged ({{ tool_results | length }})</span>
+      </div>
+      <div class="enterprise-card-body">
+        {% if service_status %}
+          <div class="mb-3">
+            <div class="small fw-semibold text-muted mb-1">get_service_status("{{ service_status.get('service', '') }}")</div>
+            <div class="border rounded p-2 d-flex flex-wrap justify-content-between align-items-center bg-light-subtle">
+              <div>
+                <strong>{{ service_status.get('service') }}</strong> —
+                <span>{{ service_status.get('message') or 'No status message' }}</span>
+                {% if service_status.get('incident_id') %}
+                  <span class="ms-2 mono text-danger">Incident: {{ service_status.get('incident_id') }}</span>
+                {% endif %}
+              </div>
+              <span class="status-pill {% if service_status.get('status') == 'OPERATIONAL' %}pill-operational{% elif service_status.get('status') == 'OUTAGE' %}pill-outage{% elif service_status.get('status') == 'DEGRADED' %}pill-degraded{% else %}pill-unknown{% endif %}">
+                {{ service_status.get('status') }} ({{ service_status.get('affected_users', 0) }} users)
+              </span>
+            </div>
+          </div>
+        {% endif %}
+
+        {% if related_tickets %}
+          <div class="mb-3">
+            <div class="small fw-semibold text-muted mb-1">find_related_tickets()</div>
+            <ul class="list-group list-group-flush border rounded small">
+              {% for rel in related_tickets %}
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                  <span><span class="mono fw-semibold">{{ rel.get('ticket_id') }}</span> — {{ rel.get('subject') }}</span>
+                  <span class="status-pill pill-neutral">{{ rel.get('status') }}</span>
+                </li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% endif %}
+
+        {% if not tool_results %}
+          <div class="text-muted small">No tool calls recorded for this ticket yet.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Section D: Approved Runbook Evidence -->
+    <div class="enterprise-card mb-4">
+      <div class="enterprise-card-header">
+        <span>Section D — Approved Runbook Evidence (FAISS RAG)</span>
+        <span class="status-pill pill-operational">Approved Sources Only</span>
+      </div>
+      <div class="enterprise-card-body">
+        {% if runbook_hits %}
+          {% for hit in runbook_hits %}
+            <div class="evidence-box">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                <span class="fw-semibold">{{ hit.get('title', 'Approved Runbook') }}</span>
+                <div class="d-flex gap-1">
+                  <span class="status-pill pill-info mono">{{ hit.get('section_id', 'SECTION') }}</span>
+                  <span class="status-pill pill-operational">{{ hit.get('approval_status', 'APPROVED') }}</span>
+                </div>
+              </div>
+              <div class="small text-muted mb-2">
+                Source: <span class="mono">{{ hit.get('source_document', hit.get('document_id', '')) }}</span>
+                {% if hit.get('source_url') %}
+                  • <a href="{{ hit.get('source_url') }}" target="_blank" rel="noopener">{{ hit.get('source_url') }}</a>
+                {% endif %}
+                {% if hit.get('relevance_score') is not none %}
+                  • Relevance: {{ (hit.get('relevance_score') * 100) | round(0) | int }}%
+                {% endif %}
+              </div>
+              <div class="small">{{ hit.get('instructions', hit.get('content', '')) }}</div>
+            </div>
+          {% endfor %}
+        {% else %}
+          <div class="text-muted small">Runbook citations will appear here once AI triage is executed.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column: Python Triage Decision, Editable Draft, Human Review -->
+  <div class="col-lg-5">
+    <!-- Section E: Deterministic Python Triage Recommendation -->
+    <div class="enterprise-card mb-4">
+      <div class="enterprise-card-header">
+        <span>Section E — Triage Recommendation</span>
+        <span class="status-pill pill-neutral">Python Rule Engine</span>
+      </div>
+      <div class="enterprise-card-body">
+        {% if review %}
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            {% if review.ai_recommendation == 'SUGGEST_NEXT_STEP' %}
+              <span class="status-pill pill-suggest fs-6">{{ review.ai_recommendation }}</span>
+            {% elif review.ai_recommendation == 'ASK_CLARIFICATION' %}
+              <span class="status-pill pill-clarify fs-6">{{ review.ai_recommendation }}</span>
+            {% else %}
+              <span class="status-pill pill-escalated fs-6">{{ review.ai_recommendation }}</span>
+            {% endif %}
+            <span class="status-pill pill-info fs-6">Queue: {{ review.recommended_queue }}</span>
+          </div>
+          <div class="small mb-2">
+            <strong>Category:</strong> {{ review.ai_category }}
+          </div>
+          <div class="small mb-2">
+            <strong>Review State:</strong> <span class="mono">{{ review.review_status }}</span>
+            {% if review.reviewer_decision %}
+              • <strong>Final Reviewer Decision:</strong> <span class="mono">{{ review.reviewer_decision }}</span>
+            {% endif %}
+          </div>
+          {% if review.reviewer_notes %}
+            <div class="handoff-box small mt-2">
+              <strong>Triage / Reviewer Notes:</strong><br>{{ review.reviewer_notes }}
+            </div>
+          {% endif %}
+        {% else %}
+          <div class="text-muted small">No triage recommendation generated yet.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Section F & G: Editable Draft Response & Human Review Actions -->
+    <div class="enterprise-card mb-4">
+      <div class="enterprise-card-header">
+        <span>Section F &amp; G — Support Draft &amp; Human Review</span>
+        <span class="status-pill pill-info">HITL Governance</span>
+      </div>
+      <div class="enterprise-card-body">
+        {% if review %}
+          <form method="POST" action="{{ url_for('reviews.approve_ticket', ticket_id=ticket.ticket_id) }}" id="reviewActionForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="mb-3">
+              <label for="edited_draft" class="form-label fw-semibold small">Editable Customer Support Draft</label>
+              <textarea class="form-control" id="edited_draft" name="edited_draft" rows="7">{{ review.edited_draft or review.original_draft or '' }}</textarea>
+              <div class="form-text">Approving updates local case status only. No external email or system action is executed.</div>
+            </div>
+            <div class="mb-3">
+              <label for="reviewer_notes" class="form-label fw-semibold small">Reviewer Notes</label>
+              <input type="text" class="form-control form-control-sm" id="reviewer_notes" name="reviewer_notes" value="{{ review.reviewer_notes or '' }}" placeholder="Add internal handoff or review notes...">
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mb-3">
+              <button type="submit" class="btn btn-success btn-sm">
+                <i class="bi bi-check-circle me-1"></i> Approve Action
+              </button>
+              <button type="submit" formaction="{{ url_for('reviews.edit_ticket_draft', ticket_id=ticket.ticket_id) }}" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-save me-1"></i> Save Draft Edit
+              </button>
+              <button type="submit" formaction="{{ url_for('reviews.escalate_ticket', ticket_id=ticket.ticket_id) }}" class="btn btn-warning btn-sm">
+                <i class="bi bi-exclamation-triangle me-1"></i> Escalate to Human
+              </button>
+            </div>
+          </form>
+
+          <form method="POST" action="{{ url_for('tickets.analyze_ticket', ticket_id=ticket.ticket_id) }}" class="mb-4">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-outline-secondary btn-sm w-100">
+              <i class="bi bi-arrow-clockwise me-1"></i> Regenerate AI Draft (Preserves Python Routing)
+            </button>
+          </form>
+
+          <hr>
+          <h6 class="fw-semibold small text-uppercase text-muted mb-2">Override AI Recommendation (Reason Required)</h6>
+          <form method="POST" action="{{ url_for('reviews.override_ticket', ticket_id=ticket.ticket_id) }}" id="overrideForm">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="mb-2">
+              <label for="override_decision" class="form-label small fw-medium">Override Action</label>
+              <select class="form-select form-select-sm" id="override_decision" name="override_decision" required>
+                <option value="SUGGEST_NEXT_STEP">SUGGEST_NEXT_STEP</option>
+                <option value="ASK_CLARIFICATION">ASK_CLARIFICATION</option>
+                <option value="ESCALATE_TO_HUMAN" selected>ESCALATE_TO_HUMAN</option>
+              </select>
+            </div>
+            <div class="mb-2">
+              <label for="override_reason" class="form-label small fw-medium">Mandatory Override Reason</label>
+              <textarea class="form-control form-control-sm" id="override_reason" name="override_reason" rows="2" required placeholder="Explain why you are overriding the Python/AI triage recommendation..."></textarea>
+              <div class="invalid-feedback">Please provide a valid override reason (at least 5 characters).</div>
+            </div>
+            <button type="submit" class="btn btn-outline-danger btn-sm w-100">Submit Audited Override</button>
+          </form>
+        {% else %}
+          <div class="text-muted small">Run AI triage first to inspect the draft response and submit a human review decision.</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

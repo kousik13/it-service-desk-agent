@@ -1,0 +1,22 @@
+services:
+  it-service-desk-agent:
+    build: .
+    container_name: it-service-desk-agent
+    ports:
+      - "5004:5004"
+    env_file:
+      - .env
+    environment:
+      - PORT=5004
+      - DATABASE_URL=sqlite:///service_desk.db
+      - FAISS_INDEX_PATH=data/faiss_index
+      - EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
+      - GROQ_MODEL=openai/gpt-oss-120b
+    volumes:
+      - sqlite_data:/app/instance
+      - faiss_data:/app/data/faiss_index
+    restart: unless-stopped
+
+volumes:
+  sqlite_data:
+  faiss_data:

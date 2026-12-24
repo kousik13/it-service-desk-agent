@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+instance/*.db
+instance/*.sqlite*
+data/faiss_index/*
+!data/faiss_index/.gitkeep
+.pytest_cache/
+.coverage
+htmlcov/
+*.log

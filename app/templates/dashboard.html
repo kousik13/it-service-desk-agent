@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Dashboard | IT Service Desk AI Triage Console{% endblock %}
+{% block page_heading %}Operations Dashboard{% endblock %}
+{% block page_subheading %}Live overview of IT support volume, service fixtures, and human-in-the-loop triage queue{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card">
+      <div class="kpi-label">Total Tickets</div>
+      <div class="kpi-value">{{ total_tickets }}</div>
+      <div class="small text-muted mt-1">All recorded IT tickets</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card">
+      <div class="kpi-label">Open Tickets</div>
+      <div class="kpi-value text-primary">{{ open_tickets }}</div>
+      <div class="small text-muted mt-1">Active non-closed cases</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card">
+      <div class="kpi-label">Awaiting Review</div>
+      <div class="kpi-value text-warning">{{ awaiting_review }}</div>
+      <div class="small text-muted mt-1">New, clarifying, or pending review</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card">
+      <div class="kpi-label">Escalated</div>
+      <div class="kpi-value text-danger">{{ escalated_tickets }}</div>
+      <div class="small text-muted mt-1">Routed to specialist queues</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-5">
+    <div class="enterprise-card h-100">
+      <div class="enterprise-card-header">
+        <span>Category Distribution</span>
+        <span class="text-muted small fw-normal">3 Supported + Unsupported</span>
+      </div>
+      <div class="enterprise-card-body">
+        <div style="height: 240px;">
+          <canvas id="categoryDistributionChart" data-counts='{{ cat_counts | tojson }}'></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="enterprise-card h-100">
+      <div class="enterprise-card-header">
+        <span>Service Health Overview</span>
+        <span class="status-pill pill-neutral">Demo Fixtures</span>
+      </div>
+      <div class="enterprise-card-body">
+        <div class="alert alert-light border small mb-3">
+          <i class="bi bi-info-circle me-1"></i>
+          Synthetic demo service data used by <span class="mono">get_service_status(service)</span>. Manage fixtures on the <a href="{{ url_for('dashboard.service_health') }}">Service Health</a> page.
+        </div>
+        <div class="row g-3">
+          {% for svc in services %}
+          <div class="col-md-4">
+            <div class="border rounded p-3 h-100 bg-light-subtle">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <strong>{{ svc.service_name }}</strong>
+                {% if svc.status == 'OPERATIONAL' %}
+                  <span class="status-pill pill-operational">OPERATIONAL</span>
+                {% elif svc.status == 'DEGRADED' %}
+                  <span class="status-pill pill-degraded">DEGRADED</span>
+                {% elif svc.status == 'OUTAGE' %}
+                  <span class="status-pill pill-outage">OUTAGE</span>
+                {% else %}
+                  <span class="status-pill pill-unknown">UNKNOWN</span>
+                {% endif %}
+              </div>
+              <div class="small text-muted mb-1">Affected users: <strong>{{ svc.affected_users }}</strong></div>
+              {% if svc.incident_id %}
+                <div class="small mono text-danger mb-1">Incident: {{ svc.incident_id }}</div>
+              {% endif %}
+              <div class="small text-secondary">{{ svc.status_message or 'No status message.' }}</div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="enterprise-card">
+  <div class="enterprise-card-header">
+    <span>Recent Tickets</span>
+    <a href="{{ url_for('tickets.list_tickets') }}" class="btn btn-outline-primary btn-sm">Open Full Inbox</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Ticket ID</th>
+          <th>Subject</th>
+          <th>Employee</th>
+          <th>Category</th>
+          <th>Priority</th>
+          <th>Status</th>
+          <th>Queue</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in recent_tickets %}
+        <tr>
+          <td class="mono fw-semibold">{{ t.ticket_id }}</td>
+          <td>{{ t.subject }}</td>
+          <td>{{ t.employee.employee_name if t.employee else t.employee_id }}</td>
+          <td><span class="status-pill pill-neutral">{{ t.category or 'UNCLASSIFIED' }}</span></td>
+          <td>
+            {% if t.priority in ['CRITICAL', 'HIGH'] %}
+              <span class="status-pill pill-outage">{{ t.priority }}</span>
+            {% else %}
+              <span class="status-pill pill-neutral">{{ t.priority }}</span>
+            {% endif %}
+          </td>
+          <td><span class="status-pill pill-info">{{ t.status }}</span></td>
+          <td class="mono small">{{ t.latest_review.recommended_queue if t.latest_review else '-' }}</td>
+          <td class="text-end">
+            <a href="{{ url_for('tickets.ticket_detail', ticket_id=t.ticket_id) }}" class="btn btn-sm btn-outline-secondary">Review</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="8" class="text-center text-muted py-4">No tickets recorded yet.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

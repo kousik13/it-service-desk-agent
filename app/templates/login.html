@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Sign In | IT Service Desk AI Triage Console{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+  <div class="row justify-content-center">
+    <div class="col-md-5 col-lg-4">
+      <div class="enterprise-card">
+        <div class="enterprise-card-header bg-white">
+          <span>IT Service Desk | Reviewer Sign In</span>
+          <span class="status-pill pill-info">HITL</span>
+        </div>
+        <div class="enterprise-card-body">
+          <p class="text-muted small mb-3">
+            Sign in with an authorized IT support reviewer account to triage tickets, inspect runbook evidence, and approve or override routing recommendations.
+          </p>
+          <form method="POST" action="{{ url_for('auth.login') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="mb-3">
+              <label for="username" class="form-label fw-medium">Username</label>
+              <input type="text" class="form-control" id="username" name="username" required autofocus placeholder="rep01">
+            </div>
+            <div class="mb-3">
+              <label for="password" class="form-label fw-medium">Password</label>
+              <input type="password" class="form-control" id="password" name="password" required placeholder="Password">
+            </div>
+            <button type="submit" class="btn btn-primary w-100">Sign In to Console</button>
+          </form>
+          <div class="mt-3 pt-3 border-top small text-muted">
+            Demo Reviewer Accounts:<br>
+            <span class="mono">rep01 / Support@2026</span><br>
+            <span class="mono">lead01 / Lead@2026</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

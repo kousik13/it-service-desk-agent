@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Review History | IT Service Desk AI Triage Console{% endblock %}
+{% block page_heading %}Reviewer Audit &amp; Override History{% endblock %}
+{% block page_subheading %}Traceable record of AI recommendations, human approvals, edits, escalations, and mandatory override reasons{% endblock %}
+
+{% block content %}
+<div class="enterprise-card mb-4">
+  <div class="enterprise-card-body">
+    <form method="GET" action="{{ url_for('dashboard.review_history') }}" class="row g-3 align-items-end">
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold text-muted">Decision / Status Filter</label>
+        <select name="decision" class="form-select form-select-sm">
+          <option value="ALL" {% if decision_filter == 'ALL' %}selected{% endif %}>All Decisions</option>
+          <option value="SUGGEST_NEXT_STEP" {% if decision_filter == 'SUGGEST_NEXT_STEP' %}selected{% endif %}>SUGGEST_NEXT_STEP</option>
+          <option value="ASK_CLARIFICATION" {% if decision_filter == 'ASK_CLARIFICATION' %}selected{% endif %}>ASK_CLARIFICATION</option>
+          <option value="ESCALATE_TO_HUMAN" {% if decision_filter == 'ESCALATE_TO_HUMAN' %}selected{% endif %}>ESCALATE_TO_HUMAN</option>
+          <option value="APPROVED" {% if decision_filter == 'APPROVED' %}selected{% endif %}>APPROVED</option>
+          <option value="OVERRIDDEN" {% if decision_filter == 'OVERRIDDEN' %}selected{% endif %}>OVERRIDDEN</option>
+          <option value="ESCALATED" {% if decision_filter == 'ESCALATED' %}selected{% endif %}>ESCALATED</option>
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold text-muted">Ticket ID</label>
+        <input type="text" name="ticket_id" class="form-control form-control-sm" value="{{ ticket_filter }}" placeholder="e.g., TKT-1001">
+      </div>
+      <div class="col-md-4 d-flex gap-2">
+        <button type="submit" class="btn btn-primary btn-sm">Filter History</button>
+        <a href="{{ url_for('dashboard.review_history') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="enterprise-card">
+  <div class="enterprise-card-header">
+    <span>Recorded Reviews ({{ reviews | length }})</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Ticket ID</th>
+          <th>AI Recommendation</th>
+          <th>Final Reviewer Decision</th>
+          <th>Status</th>
+          <th>Reviewer</th>
+          <th>Notes / Override Reason</th>
+          <th>Review Date</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rev in reviews %}
+        <tr>
+          <td>
+            <a href="{{ url_for('tickets.ticket_detail', ticket_id=rev.ticket_id) }}" class="mono fw-semibold text-decoration-none">{{ rev.ticket_id }}</a>
+          </td>
+          <td>
+            <span class="status-pill pill-neutral">{{ rev.ai_recommendation }}</span>
+            <div class="small mono text-muted mt-1">{{ rev.recommended_queue }}</div>
+          </td>
+          <td>
+            {% if rev.reviewer_decision %}
+              <span class="status-pill pill-info">{{ rev.reviewer_decision }}</span>
+            {% else %}
+              <span class="text-muted small">Pending</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if rev.review_status == 'APPROVED' %}
+              <span class="status-pill pill-approved">{{ rev.review_status }}</span>
+            {% elif rev.review_status == 'OVERRIDDEN' %}
+              <span class="status-pill pill-degraded">{{ rev.review_status }}</span>
+            {% elif rev.review_status == 'ESCALATED' %}
+              <span class="status-pill pill-escalated">{{ rev.review_status }}</span>
+            {% else %}
+              <span class="status-pill pill-neutral">{{ rev.review_status }}</span>
+            {% endif %}
+          </td>
+          <td>{{ rev.reviewer_name or '-' }}</td>
+          <td class="small">{{ rev.reviewer_notes or '-' }}</td>
+          <td class="small text-muted">{{ rev.reviewed_at[:19].replace('T', ' ') }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="7" class="text-center text-muted py-4">No review records match your filters.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

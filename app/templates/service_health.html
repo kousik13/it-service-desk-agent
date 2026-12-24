@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}Service Health | IT Service Desk AI Triage Console{% endblock %}
+{% block page_heading %}Service Health Fixtures{% endblock %}
+{% block page_subheading %}Controlled synthetic service statuses read by the triage engine{% endblock %}
+
+{% block content %}
+<div class="alert alert-warning d-flex align-items-center mb-4" role="alert">
+  <i class="bi bi-exclamation-diamond-fill me-2 fs-5"></i>
+  <div>
+    <strong>Demo Service Data Only:</strong> These fixtures represent synthetic service availability for testing and demonstration (such as toggling VPN between <code>OPERATIONAL</code> and <code>OUTAGE</code>). They are not connected to live production monitoring.
+  </div>
+</div>
+
+<div class="row g-4">
+  {% for svc in services %}
+  <div class="col-lg-4">
+    <div class="enterprise-card h-100">
+      <div class="enterprise-card-header">
+        <span>{{ svc.service_name }}</span>
+        {% if svc.status == 'OPERATIONAL' %}
+          <span class="status-pill pill-operational">OPERATIONAL</span>
+        {% elif svc.status == 'DEGRADED' %}
+          <span class="status-pill pill-degraded">DEGRADED</span>
+        {% elif svc.status == 'OUTAGE' %}
+          <span class="status-pill pill-outage">OUTAGE</span>
+        {% else %}
+          <span class="status-pill pill-unknown">UNKNOWN</span>
+        {% endif %}
+      </div>
+      <div class="enterprise-card-body">
+        <form method="POST" action="{{ url_for('dashboard.update_service_health') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="service_name" value="{{ svc.service_name }}">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Service State</label>
+            <select name="status" class="form-select form-select-sm">
+              <option value="OPERATIONAL" {% if svc.status == 'OPERATIONAL' %}selected{% endif %}>OPERATIONAL</option>
+              <option value="DEGRADED" {% if svc.status == 'DEGRADED' %}selected{% endif %}>DEGRADED</option>
+              <option value="OUTAGE" {% if svc.status == 'OUTAGE' %}selected{% endif %}>OUTAGE</option>
+              <option value="UNKNOWN" {% if svc.status == 'UNKNOWN' %}selected{% endif %}>UNKNOWN</option>
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Affected Users</label>
+            <input type="number" min="0" name="affected_users" class="form-control form-control-sm" value="{{ svc.affected_users }}">
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Incident ID</label>
+            <input type="text" name="incident_id" class="form-control form-control-sm mono" value="{{ svc.incident_id or '' }}" placeholder="e.g., INC1001">
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Status Message</label>
+            <textarea name="status_message" rows="2" class="form-control form-control-sm">{{ svc.status_message or '' }}</textarea>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm w-100">Update Fixture</button>
+        </form>
+        <div class="small text-muted mt-3">Last updated: {{ svc.last_updated }}</div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

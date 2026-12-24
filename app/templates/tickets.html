@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Ticket Inbox | IT Service Desk AI Triage Console{% endblock %}
+{% block page_heading %}Ticket Inbox{% endblock %}
+{% block page_subheading %}Filter support requests by category, priority, workflow state, and recommended routing queue{% endblock %}
+
+{% block content %}
+<div class="enterprise-card mb-4">
+  <div class="enterprise-card-body">
+    <form method="GET" action="{{ url_for('tickets.list_tickets') }}" class="row g-3 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold text-muted">Category</label>
+        <select name="category" class="form-select form-select-sm">
+          <option value="ALL" {% if category_filter == 'ALL' %}selected{% endif %}>All Categories</option>
+          <option value="VPN_CONNECTIVITY" {% if category_filter == 'VPN_CONNECTIVITY' %}selected{% endif %}>VPN_CONNECTIVITY</option>
+          <option value="EMAIL_SETUP" {% if category_filter == 'EMAIL_SETUP' %}selected{% endif %}>EMAIL_SETUP</option>
+          <option value="SOFTWARE_ACCESS" {% if category_filter == 'SOFTWARE_ACCESS' %}selected{% endif %}>SOFTWARE_ACCESS</option>
+          <option value="UNSUPPORTED" {% if category_filter == 'UNSUPPORTED' %}selected{% endif %}>UNSUPPORTED</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold text-muted">Priority</label>
+        <select name="priority" class="form-select form-select-sm">
+          <option value="ALL" {% if priority_filter == 'ALL' %}selected{% endif %}>All</option>
+          <option value="CRITICAL" {% if priority_filter == 'CRITICAL' %}selected{% endif %}>CRITICAL</option>
+          <option value="HIGH" {% if priority_filter == 'HIGH' %}selected{% endif %}>HIGH</option>
+          <option value="MEDIUM" {% if priority_filter == 'MEDIUM' %}selected{% endif %}>MEDIUM</option>
+          <option value="LOW" {% if priority_filter == 'LOW' %}selected{% endif %}>LOW</option>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold text-muted">Status</label>
+        <select name="status" class="form-select form-select-sm">
+          <option value="ALL" {% if status_filter == 'ALL' %}selected{% endif %}>All Statuses</option>
+          <option value="NEW" {% if status_filter == 'NEW' %}selected{% endif %}>NEW</option>
+          <option value="ANALYZING" {% if status_filter == 'ANALYZING' %}selected{% endif %}>ANALYZING</option>
+          <option value="AWAITING_CLARIFICATION" {% if status_filter == 'AWAITING_CLARIFICATION' %}selected{% endif %}>AWAITING_CLARIFICATION</option>
+          <option value="AWAITING_REVIEW" {% if status_filter == 'AWAITING_REVIEW' %}selected{% endif %}>AWAITING_REVIEW</option>
+          <option value="APPROVED" {% if status_filter == 'APPROVED' %}selected{% endif %}>APPROVED</option>
+          <option value="ESCALATED" {% if status_filter == 'ESCALATED' %}selected{% endif %}>ESCALATED</option>
+          <option value="CLOSED" {% if status_filter == 'CLOSED' %}selected{% endif %}>CLOSED</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold text-muted">Queue</label>
+        <select name="queue" class="form-select form-select-sm">
+          <option value="ALL" {% if queue_filter == 'ALL' %}selected{% endif %}>All Queues</option>
+          <option value="SERVICE_DESK" {% if queue_filter == 'SERVICE_DESK' %}selected{% endif %}>SERVICE_DESK</option>
+          <option value="NETWORK_INCIDENT" {% if queue_filter == 'NETWORK_INCIDENT' %}selected{% endif %}>NETWORK_INCIDENT</option>
+          <option value="EMAIL_SUPPORT" {% if queue_filter == 'EMAIL_SUPPORT' %}selected{% endif %}>EMAIL_SUPPORT</option>
+          <option value="APPLICATION_ACCESS" {% if queue_filter == 'APPLICATION_ACCESS' %}selected{% endif %}>APPLICATION_ACCESS</option>
+          <option value="SERVICE_DESK_REVIEW" {% if queue_filter == 'SERVICE_DESK_REVIEW' %}selected{% endif %}>SERVICE_DESK_REVIEW</option>
+        </select>
+      </div>
+      <div class="col-md-2 d-flex gap-2">
+        <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Apply</button>
+        <a href="{{ url_for('tickets.list_tickets') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="enterprise-card">
+  <div class="enterprise-card-header">
+    <span>Support Tickets ({{ tickets | length }})</span>
+    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newTicketModal">
+      <i class="bi bi-plus-lg me-1"></i> Create Ticket
+    </button>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Ticket ID</th>
+          <th>Subject</th>
+          <th>Employee</th>
+          <th>Category</th>
+          <th>Priority</th>
+          <th>Status</th>
+          <th>Recommended Queue</th>
+          <th>Created</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in tickets %}
+        <tr>
+          <td class="mono fw-semibold">{{ t.ticket_id }}</td>
+          <td>{{ t.subject }}</td>
+          <td>
+            <div>{{ t.employee.employee_name if t.employee else t.employee_id }}</div>
+            <div class="small text-muted">{{ t.employee.department if t.employee else '' }}</div>
+          </td>
+          <td><span class="status-pill pill-neutral">{{ t.category or 'UNCLASSIFIED' }}</span></td>
+          <td>
+            {% if t.priority in ['CRITICAL', 'HIGH'] %}
+              <span class="status-pill pill-outage">{{ t.priority }}</span>
+            {% else %}
+              <span class="status-pill pill-neutral">{{ t.priority }}</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if t.status == 'APPROVED' %}
+              <span class="status-pill pill-approved">{{ t.status }}</span>
+            {% elif t.status == 'ESCALATED' %}
+              <span class="status-pill pill-escalated">{{ t.status }}</span>
+            {% elif t.status in ['AWAITING_REVIEW', 'AWAITING_CLARIFICATION'] %}
+              <span class="status-pill pill-awaiting">{{ t.status }}</span>
+            {% else %}
+              <span class="status-pill pill-new">{{ t.status }}</span>
+            {% endif %}
+          </td>
+          <td class="mono small">{{ t.latest_review.recommended_queue if t.latest_review else '-' }}</td>
+          <td class="small text-muted">{{ t.created_at[:10] }}</td>
+          <td class="text-end">
+            <a href="{{ url_for('tickets.ticket_detail', ticket_id=t.ticket_id) }}" class="btn btn-sm btn-outline-primary">Open Triage</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="9" class="text-center text-muted py-4">No tickets match the selected filters.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
